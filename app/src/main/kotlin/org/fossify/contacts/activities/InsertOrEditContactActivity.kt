@@ -9,16 +9,17 @@ import android.provider.ContactsContract
 import android.provider.ContactsContract.CommonDataKinds.Email
 import android.provider.ContactsContract.CommonDataKinds.Phone
 import androidx.viewpager.widget.ViewPager
-import org.fossify.commons.databinding.BottomTablayoutItemBinding
 import org.fossify.commons.extensions.*
 import org.fossify.commons.helpers.*
 import org.fossify.commons.models.contacts.Contact
 import org.fossify.contacts.R
 import org.fossify.contacts.adapters.ViewPagerAdapter
 import org.fossify.contacts.databinding.ActivityInsertEditContactBinding
+import org.fossify.contacts.databinding.ItemBottomTabBinding
 import org.fossify.contacts.dialogs.ChangeSortingDialog
 import org.fossify.contacts.dialogs.FilterContactSourcesDialog
 import org.fossify.contacts.extensions.config
+import org.fossify.contacts.extensions.updateBottomTabHighlight
 import org.fossify.contacts.fragments.MyViewPagerFragment
 import org.fossify.contacts.helpers.ADD_NEW_CONTACT_NUMBER
 import org.fossify.contacts.helpers.KEY_EMAIL
@@ -170,9 +171,9 @@ class InsertOrEditContactActivity : SimpleActivity(), RefreshContactsListener {
         binding.insertEditTabsHolder.removeAllTabs()
         contactsFavoritesList.forEachIndexed { index, value ->
             if (config.showTabs and value != 0) {
-                binding.insertEditTabsHolder.newTab().setCustomView(org.fossify.commons.R.layout.bottom_tablayout_item).apply tab@{
+                binding.insertEditTabsHolder.newTab().setCustomView(R.layout.item_bottom_tab).apply tab@{
                     customView?.let {
-                        BottomTablayoutItemBinding.bind(it)
+                        ItemBottomTabBinding.bind(it)
                     }?.apply {
                         tabItemIcon.setImageDrawable(getTabIcon(index))
                         tabItemLabel.text = getTabLabel(index)
@@ -184,12 +185,12 @@ class InsertOrEditContactActivity : SimpleActivity(), RefreshContactsListener {
 
         binding.insertEditTabsHolder.onTabSelectionChanged(
             tabUnselectedAction = {
-                updateBottomTabItemColors(it.customView, false, getDeselectedTabDrawableIds()[it.position])
+                updateBottomTabHighlight(it.customView, false, getDeselectedTabDrawableIds()[it.position])
             },
             tabSelectedAction = {
                 binding.insertEditMenu.closeSearch()
                 binding.viewPager.currentItem = it.position
-                updateBottomTabItemColors(it.customView, true, getSelectedTabDrawableIds()[it.position])
+                updateBottomTabHighlight(it.customView, true, getSelectedTabDrawableIds()[it.position])
             }
         )
 
@@ -213,11 +214,11 @@ class InsertOrEditContactActivity : SimpleActivity(), RefreshContactsListener {
 
     private fun setupTabColors() {
         val activeView = binding.insertEditTabsHolder.getTabAt(binding.viewPager.currentItem)?.customView
-        updateBottomTabItemColors(activeView, true, getSelectedTabDrawableIds()[binding.viewPager.currentItem])
+        updateBottomTabHighlight(activeView, true, getSelectedTabDrawableIds()[binding.viewPager.currentItem])
 
         getInactiveTabIndexes(binding.viewPager.currentItem).forEach { index ->
             val inactiveView = binding.insertEditTabsHolder.getTabAt(index)?.customView
-            updateBottomTabItemColors(inactiveView, false, getDeselectedTabDrawableIds()[index])
+            updateBottomTabHighlight(inactiveView, false, getDeselectedTabDrawableIds()[index])
         }
 
         val bottomBarColor = getBottomNavigationBackgroundColor()
