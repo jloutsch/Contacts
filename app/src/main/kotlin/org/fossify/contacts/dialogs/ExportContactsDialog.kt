@@ -11,8 +11,8 @@ import org.fossify.contacts.activities.SimpleActivity
 import org.fossify.contacts.adapters.FilterContactSourcesAdapter
 import org.fossify.contacts.databinding.DialogExportContactsBinding
 import org.fossify.contacts.extensions.config
-import org.fossify.contacts.extensions.getAccountTypeLabels
 import org.fossify.contacts.extensions.getContactCountsBySource
+import org.fossify.contacts.extensions.getContactSourceTitles
 import java.io.File
 
 class ExportContactsDialog(
@@ -116,13 +116,13 @@ class ExportContactsDialog(
 
         val ignoredSources = activity.config.ignoredContactSources
         val selectedIdentifiers = contactSourcesWithCount.map { it.getFullIdentifier() }.toSet() - ignoredSources
-        val accountTypeLabels = activity.getAccountTypeLabels(contactSourcesWithCount)
+        val titles = activity.getContactSourceTitles(contactSourcesWithCount)
         activity.runOnUiThread {
             binding.exportContactsList.adapter = FilterContactSourcesAdapter(
                 activity = activity,
                 contactSources = contactSourcesWithCount,
                 selectedIdentifiers = selectedIdentifiers,
-                accountTypeLabels = accountTypeLabels
+                titles = titles
             )
         }
     }

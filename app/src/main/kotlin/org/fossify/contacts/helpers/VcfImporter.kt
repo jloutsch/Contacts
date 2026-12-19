@@ -19,6 +19,7 @@ import org.fossify.commons.helpers.DEFAULT_MIMETYPE
 import org.fossify.commons.models.PhoneNumber
 import org.fossify.commons.models.contacts.Address
 import org.fossify.commons.models.contacts.Contact
+import org.fossify.commons.models.contacts.ContactSource
 import org.fossify.commons.models.contacts.Email
 import org.fossify.commons.models.contacts.Event
 import org.fossify.commons.models.contacts.Group
@@ -43,7 +44,7 @@ class VcfImporter(val activity: SimpleActivity) {
     private var contactsImported = 0
     private var contactsFailed = 0
 
-    fun importContacts(path: String, targetContactSource: String): ImportResult {
+    fun importContacts(path: String, targetContactSource: ContactSource): ImportResult {
         try {
             val inputStream = if (path.contains("/")) {
                 File(path).inputStream()
@@ -254,7 +255,7 @@ class VcfImporter(val activity: SimpleActivity) {
                     emails = emails,
                     addresses = addresses,
                     events = events,
-                    source = targetContactSource,
+                    source = targetContactSource.name,
                     starred = starred,
                     contactId = contactId,
                     thumbnailUri = thumbnailUri,
@@ -282,7 +283,7 @@ class VcfImporter(val activity: SimpleActivity) {
                     contact.mimetype = CommonDataKinds.Organization.CONTENT_ITEM_TYPE
                 }
 
-                if (ContactsHelper(activity).insertContact(contact)) {
+                if (ContactsHelper(activity).insertContact(contact, targetContactSource.type)) {
                     contactsImported++
                 }
             }

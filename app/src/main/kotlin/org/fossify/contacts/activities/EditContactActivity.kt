@@ -46,9 +46,7 @@ import org.fossify.commons.extensions.getLookupUriRawId
 import org.fossify.commons.extensions.getPhoneNumberTypeText
 import org.fossify.commons.extensions.getProperPrimaryColor
 import org.fossify.commons.extensions.getProperTextColor
-import org.fossify.commons.extensions.getPublicContactSource
 import org.fossify.commons.extensions.getVisibleContactSources
-import org.fossify.commons.extensions.hasContactPermissions
 import org.fossify.commons.extensions.hideKeyboard
 import org.fossify.commons.extensions.isVisible
 import org.fossify.commons.extensions.launchActivityIntent
@@ -95,12 +93,12 @@ import org.fossify.commons.helpers.SHOW_SUFFIX_FIELD
 import org.fossify.commons.helpers.SHOW_SURNAME_FIELD
 import org.fossify.commons.helpers.SHOW_WEBSITES_FIELD
 import org.fossify.commons.helpers.SILENT
-import org.fossify.commons.helpers.SMT_PRIVATE
 import org.fossify.commons.helpers.ensureBackgroundThread
 import org.fossify.commons.models.PhoneNumber
 import org.fossify.commons.models.RadioItem
 import org.fossify.commons.models.contacts.Address
 import org.fossify.commons.models.contacts.Contact
+import org.fossify.commons.models.contacts.ContactSource
 import org.fossify.commons.models.contacts.Email
 import org.fossify.commons.models.contacts.Event
 import org.fossify.commons.models.contacts.Group
@@ -124,6 +122,9 @@ import org.fossify.contacts.dialogs.MyDatePickerDialog
 import org.fossify.contacts.dialogs.SelectGroupsDialog
 import org.fossify.contacts.extensions.config
 import org.fossify.contacts.extensions.getCachePhotoUri
+import org.fossify.contacts.extensions.getContactSourceIdentifier
+import org.fossify.contacts.extensions.getContactSourceTitles
+import org.fossify.contacts.extensions.getNewContactSource
 import org.fossify.contacts.extensions.showContactSourcePicker
 import org.fossify.contacts.helpers.ADD_NEW_CONTACT_NUMBER
 import org.fossify.contacts.helpers.IS_FROM_SIMPLE_CONTACTS
@@ -154,7 +155,8 @@ class EditContactActivity : ContactActivity() {
     private var highlightLastEmail = false
     private var numberViewToColor: EditText? = null
     private var emailViewToColor: EditText? = null
-    private var originalContactSource = ""
+    private var originalContactSource: ContactSource? = null
+    private var selectedContactSource: ContactSource? = null
     private val binding by viewBinding(ActivityEditContactBinding::inflate)
 
     enum class PrimaryNumberStatus {
@@ -891,28 +893,40 @@ class EditContactActivity : ContactActivity() {
     }
 
     private fun setupContactSource() {
-        originalContactSource = contact!!.source
-        getPublicContactSource(contact!!.source) {
-            binding.contactSource.text = if (it == "") getString(R.string.phone_storage) else it
+        // new contacts with prefilled fields get here too, their account is handled at setupNewContactSource
+        val currentContact = contact!!
+        if (currentContact.id == 0 || originalContactSource != null) {
+            return
+        }
+
+        originalContactSource = ContactSource(currentContact.source, "", currentContact.source)
+        ContactsHelper(this).getContactSources { sources ->
+            val identifier = getContactSourceIdentifier(currentContact)
+            sources.firstOrNull { it.getFullIdentifier() == identifier }?.let {
+                originalContactSource = it
+            }
+            preselectContactSource(originalContactSource!!, sources)
         }
     }
 
     private fun setupNewContact() {
-        originalContactSource = if (hasContactPermissions()) config.lastUsedContactSource else SMT_PRIVATE
         contact = getEmptyContact()
-        getPublicContactSource(contact!!.source) {
-            binding.contactSource.text = if (it == "") getString(R.string.phone_storage) else it
-        }
+        setupNewContactSource()
+    }
 
-        // if the last used contact source is not available anymore, use the first available one. Could happen at ejecting SIM card
+    private fun setupNewContactSource() {
         ContactsHelper(this).getSaveableContactSources { sources ->
-            val sourceNames = sources.map { it.name }
-            if (!sourceNames.contains(originalContactSource)) {
-                originalContactSource = sourceNames.first()
-                contact?.source = originalContactSource
-                getPublicContactSource(contact!!.source) {
-                    binding.contactSource.text = if (it == "") getString(R.string.phone_storage) else it
-                }
+            getNewContactSource(sources)?.let { preselectContactSource(it, sources) }
+        }
+    }
+
+    private fun preselectContactSource(contactSource: ContactSource, contactSources: List<ContactSource>) {
+        val titles = getContactSourceTitles(contactSources)
+        val title = titles[contactSource.getFullIdentifier()] ?: contactSource.publicName
+        if (selectedContactSource == null) {
+            selectedContactSource = contactSource
+            runOnUiThread {
+                binding.contactSource.text = title.ifEmpty { getString(R.string.phone_storage) }
             }
         }
     }
@@ -1158,11 +1172,10 @@ class EditContactActivity : ContactActivity() {
     }
 
     private fun showSelectContactSourceDialog() {
-        showContactSourcePicker(contact!!.source) {
-            contact!!.source = if (it == getString(R.string.phone_storage_hidden)) SMT_PRIVATE else it
-            getPublicContactSource(it) {
-                binding.contactSource.text = if (it == "") getString(R.string.phone_storage) else it
-            }
+        showContactSourcePicker(selectedContactSource) { newSource, title ->
+            selectedContactSource = newSource
+            contact!!.source = newSource.name
+            binding.contactSource.text = title
         }
     }
 
@@ -1200,16 +1213,34 @@ class EditContactActivity : ContactActivity() {
         contact = contactValues
 
         ensureBackgroundThread {
-            config.lastUsedContactSource = contact!!.source
+            applySelectedContactSource()
             when {
                 contact!!.id == 0 -> insertNewContact(false)
-                originalContactSource != contact!!.source -> insertNewContact(true)
+                wasContactSourceChanged() -> insertNewContact(true)
                 else -> {
                     val photoUpdateStatus = getPhotoUpdateStatus(oldPhotoUri, contact!!.photoUri)
                     updateContact(photoUpdateStatus, primaryState)
                 }
             }
         }
+    }
+
+    private fun applySelectedContactSource() {
+        // the account is preselected in the background, make sure it is known before saving
+        if (contact!!.id == 0 && selectedContactSource == null) {
+            setupNewContactSource()
+        }
+
+        selectedContactSource?.let {
+            contact!!.source = it.name
+            config.lastUsedContactSource = it.name
+            config.lastUsedContactSourceIdentifier = it.getFullIdentifier()
+        }
+    }
+
+    private fun wasContactSourceChanged(): Boolean {
+        val newSource = selectedContactSource ?: return false
+        return newSource.getFullIdentifier() != originalContactSource?.getFullIdentifier()
     }
 
     private fun fillContactValues(): Contact {
@@ -1384,9 +1415,9 @@ class EditContactActivity : ContactActivity() {
             toast(R.string.inserting)
         }
 
-        if (ContactsHelper(this@EditContactActivity).insertContact(contact!!)) {
+        if (ContactsHelper(this@EditContactActivity).insertContact(contact!!, selectedContactSource?.type.orEmpty())) {
             if (deleteCurrentContact) {
-                contact!!.source = originalContactSource
+                contact!!.source = originalContactSource!!.name
                 ContactsHelper(this).deleteContact(contact!!, false) {
                     setResult(Activity.RESULT_OK)
                     hideKeyboard()

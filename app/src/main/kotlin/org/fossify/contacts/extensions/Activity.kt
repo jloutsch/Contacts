@@ -23,10 +23,10 @@ import org.fossify.commons.helpers.ON_CLICK_CALL_CONTACT
 import org.fossify.commons.helpers.ON_CLICK_EDIT_CONTACT
 import org.fossify.commons.helpers.ON_CLICK_VIEW_CONTACT
 import org.fossify.commons.helpers.PERMISSION_CALL_PHONE
-import org.fossify.commons.helpers.SMT_PRIVATE
 import org.fossify.commons.helpers.ensureBackgroundThread
 import org.fossify.commons.models.RadioItem
 import org.fossify.commons.models.contacts.Contact
+import org.fossify.commons.models.contacts.ContactSource
 import org.fossify.contacts.BuildConfig
 import org.fossify.contacts.R
 import org.fossify.contacts.activities.EditContactActivity
@@ -46,23 +46,21 @@ fun SimpleActivity.startCallIntent(recipient: String) {
     }
 }
 
-fun SimpleActivity.showContactSourcePicker(currentSource: String, callback: (newSource: String) -> Unit) {
+fun SimpleActivity.showContactSourcePicker(
+    currentSource: ContactSource?,
+    callback: (newSource: ContactSource, title: String) -> Unit
+) {
     ContactsHelper(this).getSaveableContactSources { sources ->
-        val items = ArrayList<RadioItem>()
-        var sourceNames = sources.map { it.name }
-        var currentSourceIndex = sourceNames.indexOfFirst { it == currentSource }
-        sourceNames = sources.map { it.publicName }
-
-        sourceNames.forEachIndexed { index, account ->
-            items.add(RadioItem(index, account))
-            if (currentSource == SMT_PRIVATE && account == getString(R.string.phone_storage_hidden)) {
-                currentSourceIndex = index
-            }
+        val titles = getContactSourceTitles(sources)
+        val items = sources.mapIndexed { index, source ->
+            RadioItem(index, titles.getValue(source.getFullIdentifier()))
         }
+        val currentSourceIndex = sources.indexOfFirst { it.getFullIdentifier() == currentSource?.getFullIdentifier() }
 
         runOnUiThread {
-            RadioGroupDialog(this, items, currentSourceIndex) {
-                callback(sources[it as Int].name)
+            RadioGroupDialog(this, ArrayList(items), currentSourceIndex) {
+                val newSource = sources[it as Int]
+                callback(newSource, titles.getValue(newSource.getFullIdentifier()))
             }
         }
     }

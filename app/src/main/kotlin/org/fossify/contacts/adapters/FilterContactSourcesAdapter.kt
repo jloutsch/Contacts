@@ -10,24 +10,23 @@ import org.fossify.commons.extensions.adjustAlpha
 import org.fossify.commons.extensions.getProperBackgroundColor
 import org.fossify.commons.extensions.getProperPrimaryColor
 import org.fossify.commons.extensions.getProperTextColor
-import org.fossify.commons.helpers.SMT_PRIVATE
 import org.fossify.commons.models.contacts.ContactSource
 import org.fossify.contacts.activities.SimpleActivity
 import org.fossify.contacts.databinding.ItemFilterContactSourceBinding
 
-private const val ACCOUNT_LABEL_ALPHA = 0.7f
-private const val ACCOUNT_LABEL_SCALE = 0.85f
+private const val ACCOUNT_NAME_ALPHA = 0.7f
+private const val ACCOUNT_NAME_SCALE = 0.85f
 
 /**
  * @param selectedIdentifiers [ContactSource.getFullIdentifier] of the initially selected sources. Names are not enough,
  * different apps can use the same account name.
- * @param accountTypeLabels user visible names of the account types, see [ContactSource.type]
+ * @param titles user visible names by [ContactSource.getFullIdentifier], the second line is shown smaller
  */
 class FilterContactSourcesAdapter(
     val activity: SimpleActivity,
     private val contactSources: List<ContactSource>,
     selectedIdentifiers: Set<String>,
-    private val accountTypeLabels: Map<String, String>
+    private val titles: Map<String, String>
 ) : RecyclerView.Adapter<FilterContactSourcesAdapter.ViewHolder>() {
 
     private val selectedKeys = HashSet<Int>()
@@ -64,20 +63,20 @@ class FilterContactSourcesAdapter(
     override fun getItemCount() = contactSources.size
 
     private fun getDisplayText(contactSource: ContactSource): CharSequence {
+        val title = titles[contactSource.getFullIdentifier()] ?: contactSource.publicName
         val countText = if (contactSource.count >= 0) " (${contactSource.count})" else ""
-        val displayName = "${contactSource.publicName}$countText"
-        val accountLabel = accountTypeLabels[contactSource.type] ?: contactSource.type
-        val isLabelRedundant = accountLabel.isEmpty() || accountLabel == contactSource.publicName
-        if (contactSource.type == SMT_PRIVATE || isLabelRedundant) {
+        val displayName = title.substringBefore('\n') + countText
+        val accountName = title.substringAfter('\n', "")
+        if (accountName.isEmpty()) {
             return displayName
         }
 
         return buildSpannedString {
             append(displayName)
             append("\n")
-            color(activity.getProperTextColor().adjustAlpha(ACCOUNT_LABEL_ALPHA)) {
-                scale(ACCOUNT_LABEL_SCALE) {
-                    append(accountLabel)
+            color(activity.getProperTextColor().adjustAlpha(ACCOUNT_NAME_ALPHA)) {
+                scale(ACCOUNT_NAME_SCALE) {
+                    append(accountName)
                 }
             }
         }

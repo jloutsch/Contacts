@@ -12,6 +12,7 @@ import org.fossify.commons.models.contacts.ContactSource
 import org.fossify.commons.models.contacts.Group
 import org.fossify.contacts.R
 import org.fossify.contacts.databinding.DialogCreateNewGroupBinding
+import org.fossify.contacts.extensions.getContactSourceTitles
 
 class CreateNewGroupDialog(val activity: BaseSimpleActivity, val callback: (newGroup: Group) -> Unit) {
     init {
@@ -34,9 +35,10 @@ class CreateNewGroupDialog(val activity: BaseSimpleActivity, val callback: (newG
                         ContactsHelper(activity).getContactSources {
                             it.mapTo(contactSources) { ContactSource(it.name, it.type, it.publicName) }
 
+                            val titles = activity.getContactSourceTitles(contactSources)
                             val items = ArrayList<RadioItem>()
                             contactSources.forEachIndexed { index, contactSource ->
-                                items.add(RadioItem(index, contactSource.publicName))
+                                items.add(RadioItem(index, titles.getValue(contactSource.getFullIdentifier())))
                             }
 
                             activity.runOnUiThread {

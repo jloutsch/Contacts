@@ -11,8 +11,8 @@ import org.fossify.contacts.activities.SimpleActivity
 import org.fossify.contacts.adapters.FilterContactSourcesAdapter
 import org.fossify.contacts.databinding.DialogManageAutomaticBackupsBinding
 import org.fossify.contacts.extensions.config
-import org.fossify.contacts.extensions.getAccountTypeLabels
 import org.fossify.contacts.extensions.getContactCountsBySource
+import org.fossify.contacts.extensions.getContactSourceTitles
 import java.io.File
 
 class ManageAutoBackupsDialog(private val activity: SimpleActivity, onSuccess: () -> Unit) {
@@ -134,13 +134,13 @@ class ManageAutoBackupsDialog(private val activity: SimpleActivity, onSuccess: (
             .filter { selectedContactSources.contains(it.name) }
             .map { it.getFullIdentifier() }
             .toSet()
-        val accountTypeLabels = activity.getAccountTypeLabels(contactSourcesWithCount)
+        val titles = activity.getContactSourceTitles(contactSourcesWithCount)
         activity.runOnUiThread {
             binding.backupContactSourcesList.adapter = FilterContactSourcesAdapter(
                 activity = activity,
                 contactSources = contactSourcesWithCount,
                 selectedIdentifiers = selectedIdentifiers,
-                accountTypeLabels = accountTypeLabels
+                titles = titles
             )
         }
     }

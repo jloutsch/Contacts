@@ -12,8 +12,8 @@ import org.fossify.contacts.activities.SimpleActivity
 import org.fossify.contacts.adapters.FilterContactSourcesAdapter
 import org.fossify.contacts.databinding.DialogFilterContactSourcesBinding
 import org.fossify.contacts.extensions.config
-import org.fossify.contacts.extensions.getAccountTypeLabels
 import org.fossify.contacts.extensions.getContactCountsBySource
+import org.fossify.contacts.extensions.getContactSourceTitles
 
 class FilterContactSourcesDialog(val activity: SimpleActivity, private val callback: () -> Unit) {
     private var dialog: AlertDialog? = null
@@ -61,13 +61,13 @@ class FilterContactSourcesDialog(val activity: SimpleActivity, private val callb
 
         val ignoredSources = activity.config.ignoredContactSources
         val selectedIdentifiers = contactSourcesWithCount.map { it.getFullIdentifier() }.toSet() - ignoredSources
-        val accountTypeLabels = activity.getAccountTypeLabels(contactSourcesWithCount)
+        val titles = activity.getContactSourceTitles(contactSourcesWithCount)
         activity.runOnUiThread {
             binding.filterContactSourcesList.adapter = FilterContactSourcesAdapter(
                 activity = activity,
                 contactSources = contactSourcesWithCount,
                 selectedIdentifiers = selectedIdentifiers,
-                accountTypeLabels = accountTypeLabels
+                titles = titles
             )
 
             if (dialog == null) {

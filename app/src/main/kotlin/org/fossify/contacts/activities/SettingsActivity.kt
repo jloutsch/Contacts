@@ -54,6 +54,7 @@ class SettingsActivity : SimpleActivity() {
         setupEnableNumberFormatting()
         setupShowContactsWithNumbers()
         setupStartNameWithSurname()
+        setupDefaultContactSource()
         setupMergeDuplicateContacts()
         setupShowCallConfirmation()
         setupShowDialpadButton()
@@ -242,6 +243,29 @@ class SettingsActivity : SimpleActivity() {
         binding.settingsShowCallConfirmationHolder.setOnClickListener {
             binding.settingsShowCallConfirmation.toggle()
             config.showCallConfirmation = binding.settingsShowCallConfirmation.isChecked
+        }
+    }
+
+    private fun setupDefaultContactSource() {
+        ContactsHelper(this).getSaveableContactSources { sources ->
+            val lastUsedAccount = getString(R.string.last_used_account)
+            val titles = getContactSourceTitles(sources)
+            val identifiers = listOf("") + sources.map { it.getFullIdentifier() }
+            val items = identifiers.mapIndexed { index, identifier ->
+                RadioItem(index, titles[identifier] ?: lastUsedAccount)
+            }
+
+            runOnUiThread {
+                binding.settingsDefaultContactSource.text = titles[config.defaultContactSource] ?: lastUsedAccount
+                binding.settingsDefaultContactSourceHolder.setOnClickListener {
+                    val checkedItemId = identifiers.indexOf(config.defaultContactSource).coerceAtLeast(0)
+                    RadioGroupDialog(this@SettingsActivity, ArrayList(items), checkedItemId) {
+                        val identifier = identifiers[it as Int]
+                        config.defaultContactSource = identifier
+                        binding.settingsDefaultContactSource.text = titles[identifier] ?: lastUsedAccount
+                    }
+                }
+            }
         }
     }
 

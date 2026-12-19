@@ -31,6 +31,11 @@
         <intent>
             <action android:name="android.accounts.AccountAuthenticator" />
         </intent>
+
+        <!-- These apps hide their account authenticators, their account names can't be loaded otherwise -->
+        <package android:name="com.instagram.android" />
+        <package android:name="com.instagram.barcelona" />
+        <package android:name="com.microsoft.office.outlook" />
     </queries>
 
     <application

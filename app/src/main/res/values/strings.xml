@@ -30,6 +30,9 @@
     <string name="select_contact">Select contact</string>
     <string name="nickname">Nickname</string>
     <string name="select_account">Select account</string>
+    <string name="default_account_for_new_contacts">Default account for new contacts</string>
+    <string name="last_used_account">Last used account</string>
+    <string name="sim_card">SIM card %d</string>
 
     <!-- Groups -->
     <string name="no_groups">No groups</string>
