@@ -5,13 +5,14 @@ import org.fossify.commons.dialogs.FilePickerDialog
 import org.fossify.commons.extensions.*
 import org.fossify.commons.helpers.ContactsHelper
 import org.fossify.commons.helpers.ensureBackgroundThread
-import org.fossify.commons.models.contacts.Contact
 import org.fossify.commons.models.contacts.ContactSource
 import org.fossify.contacts.R
 import org.fossify.contacts.activities.SimpleActivity
 import org.fossify.contacts.adapters.FilterContactSourcesAdapter
 import org.fossify.contacts.databinding.DialogExportContactsBinding
 import org.fossify.contacts.extensions.config
+import org.fossify.contacts.extensions.getAccountTypeLabels
+import org.fossify.contacts.extensions.getContactCountsBySource
 import java.io.File
 
 class ExportContactsDialog(
@@ -21,7 +22,7 @@ class ExportContactsDialog(
     private var ignoreClicks = false
     private var realPath = if (path.isEmpty()) activity.internalStoragePath else path
     private var contactSources = ArrayList<ContactSource>()
-    private var contacts = ArrayList<Contact>()
+    private var contactCounts = emptyMap<String, Int>()
     private var isContactSourcesReady = false
     private var isContactsReady = false
 
@@ -49,9 +50,11 @@ class ExportContactsDialog(
             }
 
             ContactsHelper(activity).getContacts(getAll = true) { contacts ->
-                contacts.mapTo(this@ExportContactsDialog.contacts) { it.copy() }
-                isContactsReady = true
-                processDataIfReady(this)
+                ensureBackgroundThread {
+                    contactCounts = activity.getContactCountsBySource(contacts)
+                    isContactsReady = true
+                    processDataIfReady(this)
+                }
             }
         }
 
@@ -95,6 +98,8 @@ class ExportContactsDialog(
             }
     }
 
+    // called from different background threads
+    @Synchronized
     private fun processDataIfReady(binding: DialogExportContactsBinding) {
         if (!isContactSourcesReady || !isContactsReady) {
             return
@@ -102,15 +107,23 @@ class ExportContactsDialog(
 
         val contactSourcesWithCount = ArrayList<ContactSource>()
         for (source in contactSources) {
-            val count = contacts.filter { it.source == source.name }.count()
+            val count = contactCounts[source.getFullIdentifier()] ?: 0
             contactSourcesWithCount.add(source.copy(count = count))
         }
 
         contactSources.clear()
         contactSources.addAll(contactSourcesWithCount)
 
+        val ignoredSources = activity.config.ignoredContactSources
+        val selectedIdentifiers = contactSourcesWithCount.map { it.getFullIdentifier() }.toSet() - ignoredSources
+        val accountTypeLabels = activity.getAccountTypeLabels(contactSourcesWithCount)
         activity.runOnUiThread {
-            binding.exportContactsList.adapter = FilterContactSourcesAdapter(activity, contactSourcesWithCount, activity.getVisibleContactSources())
+            binding.exportContactsList.adapter = FilterContactSourcesAdapter(
+                activity = activity,
+                contactSources = contactSourcesWithCount,
+                selectedIdentifiers = selectedIdentifiers,
+                accountTypeLabels = accountTypeLabels
+            )
         }
     }
 }

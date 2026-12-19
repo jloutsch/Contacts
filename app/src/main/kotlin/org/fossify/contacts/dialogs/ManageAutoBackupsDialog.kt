@@ -5,13 +5,14 @@ import org.fossify.commons.dialogs.FilePickerDialog
 import org.fossify.commons.extensions.*
 import org.fossify.commons.helpers.ContactsHelper
 import org.fossify.commons.helpers.ensureBackgroundThread
-import org.fossify.commons.models.contacts.Contact
 import org.fossify.commons.models.contacts.ContactSource
 import org.fossify.contacts.R
 import org.fossify.contacts.activities.SimpleActivity
 import org.fossify.contacts.adapters.FilterContactSourcesAdapter
 import org.fossify.contacts.databinding.DialogManageAutomaticBackupsBinding
 import org.fossify.contacts.extensions.config
+import org.fossify.contacts.extensions.getAccountTypeLabels
+import org.fossify.contacts.extensions.getContactCountsBySource
 import java.io.File
 
 class ManageAutoBackupsDialog(private val activity: SimpleActivity, onSuccess: () -> Unit) {
@@ -20,7 +21,7 @@ class ManageAutoBackupsDialog(private val activity: SimpleActivity, onSuccess: (
     private var backupFolder = config.autoBackupFolder
     private var contactSources = mutableListOf<ContactSource>()
     private var selectedContactSources = config.autoBackupContactSources
-    private var contacts = ArrayList<Contact>()
+    private var contactCounts = emptyMap<String, Int>()
     private var isContactSourcesReady = false
     private var isContactsReady = false
 
@@ -51,10 +52,12 @@ class ManageAutoBackupsDialog(private val activity: SimpleActivity, onSuccess: (
                 processDataIfReady(this)
             }
 
-            ContactsHelper(activity).getContacts(getAll = true) { receivedContacts ->
-                contacts = receivedContacts
-                isContactsReady = true
-                processDataIfReady(this)
+            ContactsHelper(activity).getContacts(getAll = true) { contacts ->
+                ensureBackgroundThread {
+                    contactCounts = activity.getContactCountsBySource(contacts)
+                    isContactsReady = true
+                    processDataIfReady(this)
+                }
             }
         }
 
@@ -106,6 +109,8 @@ class ManageAutoBackupsDialog(private val activity: SimpleActivity, onSuccess: (
             }
     }
 
+    // called from different background threads
+    @Synchronized
     private fun processDataIfReady(binding: DialogManageAutomaticBackupsBinding) {
         if (!isContactSourcesReady || !isContactsReady) {
             return
@@ -117,15 +122,26 @@ class ManageAutoBackupsDialog(private val activity: SimpleActivity, onSuccess: (
 
         val contactSourcesWithCount = mutableListOf<ContactSource>()
         for (source in contactSources) {
-            val count = contacts.count { it.source == source.name }
+            val count = contactCounts[source.getFullIdentifier()] ?: 0
             contactSourcesWithCount.add(source.copy(count = count))
         }
 
         contactSources.clear()
         contactSources.addAll(contactSourcesWithCount)
 
+        // automatic backups store only the account names
+        val selectedIdentifiers = contactSourcesWithCount
+            .filter { selectedContactSources.contains(it.name) }
+            .map { it.getFullIdentifier() }
+            .toSet()
+        val accountTypeLabels = activity.getAccountTypeLabels(contactSourcesWithCount)
         activity.runOnUiThread {
-            binding.backupContactSourcesList.adapter = FilterContactSourcesAdapter(activity, contactSourcesWithCount, selectedContactSources.toList())
+            binding.backupContactSourcesList.adapter = FilterContactSourcesAdapter(
+                activity = activity,
+                contactSources = contactSourcesWithCount,
+                selectedIdentifiers = selectedIdentifiers,
+                accountTypeLabels = accountTypeLabels
+            )
         }
     }
 

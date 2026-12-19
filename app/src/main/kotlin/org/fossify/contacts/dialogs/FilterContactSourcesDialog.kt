@@ -6,18 +6,20 @@ import org.fossify.commons.extensions.getVisibleContactSources
 import org.fossify.commons.extensions.setupDialogStuff
 import org.fossify.commons.helpers.ContactsHelper
 import org.fossify.commons.helpers.SMT_PRIVATE
-import org.fossify.commons.models.contacts.Contact
+import org.fossify.commons.helpers.ensureBackgroundThread
 import org.fossify.commons.models.contacts.ContactSource
 import org.fossify.contacts.activities.SimpleActivity
 import org.fossify.contacts.adapters.FilterContactSourcesAdapter
 import org.fossify.contacts.databinding.DialogFilterContactSourcesBinding
 import org.fossify.contacts.extensions.config
+import org.fossify.contacts.extensions.getAccountTypeLabels
+import org.fossify.contacts.extensions.getContactCountsBySource
 
 class FilterContactSourcesDialog(val activity: SimpleActivity, private val callback: () -> Unit) {
     private var dialog: AlertDialog? = null
     private val binding = DialogFilterContactSourcesBinding.inflate(activity.layoutInflater)
     private var contactSources = ArrayList<ContactSource>()
-    private var contacts = ArrayList<Contact>()
+    private var contactCounts = emptyMap<String, Int>()
     private var isContactSourcesReady = false
     private var isContactsReady = false
 
@@ -29,12 +31,16 @@ class FilterContactSourcesDialog(val activity: SimpleActivity, private val callb
         }
 
         ContactsHelper(activity).getContacts(getAll = true) { contacts ->
-            contacts.mapTo(this@FilterContactSourcesDialog.contacts) { it.copy() }
-            isContactsReady = true
-            processDataIfReady()
+            ensureBackgroundThread {
+                contactCounts = activity.getContactCountsBySource(contacts)
+                isContactsReady = true
+                processDataIfReady()
+            }
         }
     }
 
+    // called from different background threads
+    @Synchronized
     private fun processDataIfReady() {
         if (!isContactSourcesReady) {
             return
@@ -43,7 +49,7 @@ class FilterContactSourcesDialog(val activity: SimpleActivity, private val callb
         val contactSourcesWithCount = ArrayList<ContactSource>()
         for (contactSource in contactSources) {
             val count = if (isContactsReady) {
-                contacts.filter { it.source == contactSource.name }.count()
+                contactCounts[contactSource.getFullIdentifier()] ?: 0
             } else {
                 -1
             }
@@ -53,9 +59,16 @@ class FilterContactSourcesDialog(val activity: SimpleActivity, private val callb
         contactSources.clear()
         contactSources.addAll(contactSourcesWithCount)
 
+        val ignoredSources = activity.config.ignoredContactSources
+        val selectedIdentifiers = contactSourcesWithCount.map { it.getFullIdentifier() }.toSet() - ignoredSources
+        val accountTypeLabels = activity.getAccountTypeLabels(contactSourcesWithCount)
         activity.runOnUiThread {
-            val selectedSources = activity.getVisibleContactSources()
-            binding.filterContactSourcesList.adapter = FilterContactSourcesAdapter(activity, contactSourcesWithCount, selectedSources)
+            binding.filterContactSourcesList.adapter = FilterContactSourcesAdapter(
+                activity = activity,
+                contactSources = contactSourcesWithCount,
+                selectedIdentifiers = selectedIdentifiers,
+                accountTypeLabels = accountTypeLabels
+            )
 
             if (dialog == null) {
                 activity.getAlertDialogBuilder()
