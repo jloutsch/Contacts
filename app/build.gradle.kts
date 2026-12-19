@@ -138,11 +138,22 @@ detekt {
     allRules = false
 }
 
+// ez-vcard needs these only for HTML, JSON and XML vCards, the app uses just the plain text ones
+fun ModuleDependency.excludeUnusedVCardFormats() {
+    exclude(group = "org.freemarker", module = "freemarker")
+    exclude(group = "com.fasterxml.jackson.core", module = "jackson-core")
+    exclude(group = "org.jsoup", module = "jsoup")
+}
+
 dependencies {
-    implementation(libs.fossify.commons)
+    implementation(libs.fossify.commons) {
+        excludeUnusedVCardFormats()
+    }
     implementation(libs.androidx.swiperefreshlayout)
     implementation(libs.autofittextview)
-    implementation(libs.ezvcard)
+    implementation(libs.ezvcard) {
+        excludeUnusedVCardFormats()
+    }
     implementation(libs.indicatorfastscroll)
     implementation(libs.bundles.room)
     ksp(libs.androidx.room.compiler)
